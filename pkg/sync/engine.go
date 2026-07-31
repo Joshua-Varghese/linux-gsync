@@ -83,6 +83,9 @@ func (e *Engine) Mount() error {
 	params := map[string]interface{}{
 		"fs":         fmt.Sprintf("%s:", e.cfg.RemoteName),
 		"mountPoint": e.cfg.MountPoint,
+		"mountOpt": map[string]interface{}{
+			"AllowNonEmpty": true,
+		},
 		"vfsOpt": map[string]interface{}{
 			"CacheMode": 2, // CacheMode "writes" — read on demand, cache writes
 			"ReadAhead": 128 * 1024 * 1024, // 128MB read-ahead for performance
