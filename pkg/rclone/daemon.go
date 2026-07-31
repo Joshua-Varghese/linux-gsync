@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"net/http"
 	"os/exec"
 	"time"
@@ -24,10 +25,26 @@ func generateRandomString(n int) string {
 	return hex.EncodeToString(b)
 }
 
+func getFreePort() (int, error) {
+	addr, err := net.ResolveTCPAddr("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	l, err := net.ListenTCP("tcp", addr)
+	if err != nil {
+		return 0, err
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port, nil
+}
+
 func StartDaemon(ctx context.Context) (*Daemon, error) {
-	// For MVP, we will use a fixed port but random credentials for security.
-	// In the future, we could find an open port dynamically.
-	port := 55723
+	port, err := getFreePort()
+	if err != nil {
+		// Fallback to default rclone rc port if finding free port fails
+		port = 55723
+	}
+
 	user := generateRandomString(8)
 	pass := generateRandomString(16)
 
