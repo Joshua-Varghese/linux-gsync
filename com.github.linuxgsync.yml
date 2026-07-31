@@ -1,0 +1,20 @@
+app-id: com.github.linuxgsync
+runtime: org.freedesktop.Platform
+runtime-version: '23.08'
+sdk: org.freedesktop.Sdk
+command: linux-gsync
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=x11
+  - --socket=wayland
+  - --filesystem=home # Needed to sync files in the user's home directory
+modules:
+  - name: linux-gsync
+    buildsystem: simple
+    build-commands:
+      - go build -o linux-gsync -trimpath -ldflags="-s -w" .
+      - install -D linux-gsync /app/bin/linux-gsync
+    sources:
+      - type: dir
+        path: .
