@@ -7,9 +7,8 @@ import (
 )
 
 type Config struct {
-	LocalPath  string `json:"local_path"`
-	RemoteName string `json:"remote_name"`
-	Interval   int    `json:"interval_seconds"` // Default 30s
+	MountPoint string `json:"mount_point"` // Where Google Drive appears (e.g. ~/GoogleDrive)
+	RemoteName string `json:"remote_name"` // rclone remote name (default: gdrive)
 }
 
 func GetConfigPath() string {
@@ -20,15 +19,21 @@ func GetConfigPath() string {
 	return filepath.Join(home, ".config", "linuxgsync", "config.json")
 }
 
+func DefaultMountPoint() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = "."
+	}
+	return filepath.Join(home, "GoogleDrive")
+}
+
 func Load() (*Config, error) {
 	path := GetConfigPath()
 	data, err := os.ReadFile(path)
 	if err != nil {
-		// Return default config if file doesn't exist
 		return &Config{
-			LocalPath:  "",
+			MountPoint: "",
 			RemoteName: "gdrive",
-			Interval:   30,
 		}, nil
 	}
 
@@ -39,9 +44,6 @@ func Load() (*Config, error) {
 
 	if cfg.RemoteName == "" {
 		cfg.RemoteName = "gdrive"
-	}
-	if cfg.Interval <= 0 {
-		cfg.Interval = 30
 	}
 
 	return &cfg, nil

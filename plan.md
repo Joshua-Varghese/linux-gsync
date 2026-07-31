@@ -1,40 +1,36 @@
-# linuxgsync MVP Implementation Plan
-
-This is the living document for the `linuxgsync` MVP, a Linux-only application that provides background synchronization between a local directory and Google Drive, complete with a system tray GUI.
+# linuxgsync MVP Implementation Plan (Revised)
 
 ## Architecture & Technical Decisions
 
-1. **Rclone Integration (`rclone rcd`)**
-   - We will run the `rclone rcd` (Remote Control API daemon) as a subprocess managed by our Go application. 
-   - Security: The daemon will be bound exclusively to `localhost` (or a unix socket) with authentication to ensure there are no external security vulnerabilities. We will interact with it via HTTP/JSON.
-2. **GUI Framework (Fyne)**
-   - We will use **Fyne** for the GUI and system tray. Fyne compiles directly to native graphics APIs (OpenGL/Vulkan) and avoids heavy web dependencies (like WebKit required by Wails). This makes it significantly easier to package into a **Flatpak** for Fedora Linux.
-3. **Sync Strategy**
-   - **Polling Strategy:** Bidirectional sync will run on a polling interval. We will implement robust error handling (try/catch equivalents in Go) to safely handle API rate limits, upload/download errors, and network disconnects.
-   - **Interactive Pull (Manual Mode):** We will implement a GitHub-style "pull" feature. When invoked, the app will perform a dry-run to detect changes. It will present a side-by-side/list view of differing files, allowing the user to select which remote changes to keep (batch update) before actually downloading them.
-4. **Authentication**
-   - The application will guide the user through the Google Drive OAuth flow directly using the `rclone` config API, rather than relying on the user doing it in the CLI beforehand.
-5. **Daemonization**
-   - The core logic will be designed to run as a `systemd` user service for background execution, with the GUI communicating with this background service.
+1. **Rclone Integration (`rclone rcd`)** — via HTTP/JSON on localhost with random credentials.
+2. **GUI Framework (Fyne)** — targeting Flatpak distribution on Fedora.
+3. **Virtual Disk via `rclone mount`** — Google Drive appears as a FUSE mountpoint, zero local disk usage.
+4. **Authentication** — OAuth flow handled through rclone RC API in the GUI.
+5. **System Tray** — Bundle AppIndicator GNOME extension as a Flatpak dependency for tray support. Graceful fallback to GUI-only if tray unavailable.
 
-## Phased Implementation Steps
+## Refactor (Post-Phase 2)
 
-### Phase 1: Core Setup & GUI Shell
-- Clean up existing Wails3 files and finalize Fyne project structure.
-- Create the basic Fyne system tray app with Status, Pause, Resume, and Quit options.
-- Create the Flatpak manifest (`com.github.linuxgsync.yml`) to ensure we test packaging early.
+The original Phase 3 (destructive sync) and Phase 4 (broken diff) are being replaced:
 
-### Phase 2: Rclone Daemon Integration & Auth
-- Implement Go logic to start and monitor the `rclone rcd` process securely.
-- Build the GUI screens to configure Google Drive OAuth through the rclone RC API.
-- Allow user to select the local sync directory.
+### What's Changing
+- **REMOVE** destructive `sync/sync` and `sync/bisync` polling engine.
+- **REPLACE** with `rclone mount` virtual disk via RC `mount/mount` endpoint.
+- **FIX** diff view to use `operations/list` for actual remote file listing.
+- **FIX** `CopySelectedFiles` to use correct RC parameter names.
+- **FIX** system tray crash — graceful fallback + Flatpak AppIndicator bundling.
+- **ADD** FUSE dependency check with user-friendly error messaging.
 
-### Phase 3: Sync Engine
-- Implement the polling loop using `rclone sync`/`bisync` RC commands.
-- Add error handling and desktop notifications (e.g., via `notify-send`) for sync failures.
-- Connect the Pause/Resume tray buttons to the polling loop.
+### New Phase 3: Virtual Disk Mount
+- Mount Google Drive as FUSE filesystem via `mount/mount` RC call.
+- Pause = unmount, Resume = remount.
+- Show mount status in GUI.
+- Config stores `MountPoint` instead of `LocalPath` + `Interval`.
 
-### Phase 4: Interactive Pull (Diff View)
-- Implement a dry-run feature to fetch the list of changed files.
-- Build a Fyne window to display files side-by-side or in a list format, showing Local vs Google Drive changes.
-- Allow users to select files to download/overwrite and execute the batch sync.
+### New Phase 4: Interactive Pull (Fixed)
+- Use `operations/list` to compare remote vs local files.
+- Fix `operations/copyfile` parameter names.
+- Working diff GUI with real data.
+
+## Flatpak Packaging
+- Add `--device=fuse` to finish-args for FUSE support.
+- Bundle `org.gnome.Shell.Extensions.AppIndicator` or document it as a runtime dependency.

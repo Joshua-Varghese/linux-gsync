@@ -63,7 +63,7 @@ func StartDaemon(ctx context.Context) (*Daemon, error) {
 		Port:     port,
 		User:     user,
 		Password: pass,
-		Client:   &http.Client{Timeout: 10 * time.Second},
+		Client:   &http.Client{Timeout: 0}, // No timeout for long sync operations
 	}
 
 	// Give it a moment to start up

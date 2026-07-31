@@ -1,6 +1,8 @@
-# Phase 4: Interactive Pull (Diff View)
+# Phase 4: Interactive Pull / Diff View (Refactored)
 
-- [ ] Implement a dry-run feature via RC to fetch the list of changed files.
-- [ ] Build a Fyne window to display files side-by-side or in a list format, showing Local vs Google Drive changes.
-- [ ] Allow users to select specific files to download/overwrite.
-- [ ] Execute the batch sync based on user selection.
+- [x] Fix diff to use `operations/list` (two calls: remote + local) with Go-side comparison.
+- [x] Fix `CopySelectedFiles` to use correct RC parameter names (`srcRemote`/`dstRemote`).
+- [x] Add folder picker to diff GUI so user can compare any local folder.
+- [x] Display file sizes and status badges (Remote Only / Local Only / Modified).
+- [x] Only pre-check "Remote Only" files for safe default pull.
+- [x] Working "Pull Selected Files" button with progress feedback.

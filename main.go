@@ -16,10 +16,16 @@ import (
 )
 
 func main() {
+	// 0. Check FUSE is available
+	if err := gdriveSync.CheckFUSE(); err != nil {
+		log.Printf("WARNING: %v", err)
+		// Don't fatal — still allow the GUI to open for configuration
+	}
+
 	// 1. Load Configuration
 	cfg, err := config.Load()
 	if err != nil {
-		log.Printf("Failed to load config: %v", err)
+		log.Printf("Failed to load config, using defaults: %v", err)
 	}
 
 	// 2. Start the rclone daemon in the background
@@ -32,20 +38,14 @@ func main() {
 	}
 	defer rcd.Stop()
 
+	// 3. Create Fyne app
 	a := app.NewWithID("com.github.linuxgsync")
 	a.SetIcon(theme.FyneLogo()) // Placeholder icon
 
-	// We need a desktop app to use the system tray
-	desk, ok := a.(desktop.App)
-	if !ok {
-		log.Fatal("This application requires a desktop environment with system tray support")
-	}
-
-	// Define tray menu items
-	statusItem := fyne.NewMenuItem("Status: Idle", nil)
+	// 4. Create mount engine
+	statusItem := fyne.NewMenuItem("Status: Unmounted", nil)
 	statusItem.Disabled = true
 
-	// 3. Create Sync Engine
 	var menu *fyne.Menu
 	engine := gdriveSync.NewEngine(rcd, cfg, func(status gdriveSync.Status) {
 		fyne.Do(func() {
@@ -55,40 +55,49 @@ func main() {
 			}
 		})
 	})
-	engine.Start(ctx)
 
-	settingsItem := fyne.NewMenuItem("Settings", func() {
-		gui.ShowSettingsWindow(a, rcd, cfg)
+	// 5. Set up system tray (graceful fallback if GNOME without AppIndicator)
+	if desk, ok := a.(desktop.App); ok {
+		settingsItem := fyne.NewMenuItem("Settings", func() {
+			gui.ShowSettingsWindow(a, rcd, cfg, engine)
+		})
+
+		mountItem := fyne.NewMenuItem("Mount Google Drive", func() {
+			go engine.Mount()
+		})
+
+		unmountItem := fyne.NewMenuItem("Unmount Google Drive", func() {
+			go engine.Unmount()
+		})
+
+		diffItem := fyne.NewMenuItem("Compare Files (Diff)", func() {
+			gui.ShowInteractivePullWindow(a, rcd, cfg)
+		})
+
+		menu = fyne.NewMenu("linuxgsync",
+			statusItem,
+			fyne.NewMenuItemSeparator(),
+			mountItem,
+			unmountItem,
+			fyne.NewMenuItemSeparator(),
+			diffItem,
+			settingsItem,
+		)
+
+		desk.SetSystemTrayMenu(menu)
+		log.Println("System tray menu registered successfully.")
+	} else {
+		log.Println("System tray not available — running in window-only mode.")
+	}
+
+	// 6. Always open the main settings window
+	gui.ShowSettingsWindow(a, rcd, cfg, engine)
+
+	// 7. Clean unmount on exit
+	a.Lifecycle().SetOnStopped(func() {
+		log.Println("Application stopping, unmounting...")
+		engine.Unmount()
 	})
 
-	syncNowItem := fyne.NewMenuItem("Sync Now", func() {
-		go engine.PerformSync()
-	})
-
-	pauseItem := fyne.NewMenuItem("Pause Sync", func() {
-		engine.Pause()
-	})
-
-	resumeItem := fyne.NewMenuItem("Resume Sync", func() {
-		engine.Resume()
-	})
-
-	// Add the menu
-	menu = fyne.NewMenu("linuxgsync",
-		statusItem,
-		fyne.NewMenuItemSeparator(),
-		syncNowItem,
-		settingsItem,
-		fyne.NewMenuItemSeparator(),
-		pauseItem,
-		resumeItem,
-	)
-
-	desk.SetSystemTrayMenu(menu)
-
-	// Always open the Settings window on startup so the application window appears
-	gui.ShowSettingsWindow(a, rcd, cfg)
-
-	// Run the Fyne event loop
 	a.Run()
 }

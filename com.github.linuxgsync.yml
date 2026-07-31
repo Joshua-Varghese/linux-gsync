@@ -8,7 +8,10 @@ finish-args:
   - --share=ipc
   - --socket=x11
   - --socket=wayland
-  - --filesystem=home # Needed to sync files in the user's home directory
+  - --device=fuse            # Required for rclone mount (FUSE virtual disk)
+  - --filesystem=home        # Access to user's home directory for mount points
+  - --talk-name=org.kde.StatusNotifierWatcher  # System tray (AppIndicator)
+  - --talk-name=org.freedesktop.Notifications  # Desktop notifications
 modules:
   - name: linux-gsync
     buildsystem: simple
